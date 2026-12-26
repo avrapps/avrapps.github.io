@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.games.awesome.killerscore",
+      "sha256_cert_fingerprints": ["67:23:F6:0B:44:C0:69:7C:FC:44:EA:C7:A9:30:29:FF:09:F4:A0:61:D1:91:C4:FE:DA:CF:16:4F:3E:80:A5:D6"]
+    }
+  }
+]
