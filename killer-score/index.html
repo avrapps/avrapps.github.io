@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Killer Score</title>
+<meta name="claude:search" content="A one-tap arcade game where the score itself is the obstacle. Hop a small white ball around giant black numerals, eat a dot to score, then dodge the next digit as it appears. Bright flat colours that change with every point. A hard, quick-restart browser game in the spirit of simple tap-to-fly games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no,viewport-fit=cover">
+<meta name="description" content="A one-tap arcade game where your own score is the obstacle.">
+<meta property="og:title" content="Killer Score">
+<meta property="og:description" content="Your score is trying to kill you. How far can you get?">
+<meta property="og:image" content="https://avrapps.github.io/killer-score/preview.png">
+<meta property="og:type" content="website">
+<style>
+@font-face{font-family:Rubik;font-weight:500;font-style:normal;font-display:swap;src:url(fonts/rubik-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Rubik;font-weight:700;font-style:normal;font-display:swap;src:url(fonts/rubik-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Rubik;font-weight:900;font-style:normal;font-display:swap;src:url(fonts/rubik-latin-900-normal.woff2) format('woff2')}
+:root{--ink:#15120f;--bg:#ffd21f;--top:var(--safe-area-inset-top,env(safe-area-inset-top,0px))}  /* --top: camera cut-out on full-screen phones */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{display:grid;place-items:center;background:var(--bg);color:var(--ink);font:500 16px/1.35 Rubik,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body::before{content:"";position:fixed;inset:0;background:rgba(21,18,15,.14)}
+#stage{position:relative;container-type:inline-size;overflow:hidden;touch-action:none;background:var(--bg)}
+#stage>*{--u:calc(100cqw / 390)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:700 calc(22*var(--u))/1 Rubik,system-ui,sans-serif;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:calc(4*var(--u)) solid #fff;outline-offset:calc(2*var(--u))}
+.big{width:100%;height:calc(64*var(--u));border:calc(3*var(--u)) solid var(--ink);border-radius:calc(32*var(--u));background:var(--ink);color:#fff}
+.line{background:transparent;color:var(--ink)}
+.panel{position:absolute;left:calc(24*var(--u));right:calc(24*var(--u));bottom:calc(36*var(--u));display:flex;flex-direction:column;gap:calc(12*var(--u))}
+h1,h2,p{margin:0}
+h1{position:absolute;left:0;right:0;top:max(calc(52*var(--u)),calc(var(--top) + 16*var(--u)));text-align:center;font-weight:900;font-size:calc(58*var(--u));line-height:.95;letter-spacing:-.035em;pointer-events:none}
+h2{font-weight:900;font-size:calc(46*var(--u));line-height:1;letter-spacing:-.03em}
+.sub{font-size:calc(18*var(--u))}
+#hud{position:absolute;left:calc(20*var(--u));right:calc(20*var(--u));top:max(calc(20*var(--u)),calc(var(--top) + 6*var(--u)));display:flex;align-items:center;gap:calc(8*var(--u));pointer-events:none}
+#hud p{flex:1;font-weight:700;font-size:calc(18*var(--u))}
+#hud button{pointer-events:auto;width:calc(48*var(--u));height:calc(48*var(--u));border:0;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;padding:0}
+#hud svg{width:50%;height:50%}
+#say{position:absolute;left:calc(16*var(--u));right:calc(16*var(--u));bottom:calc(44*var(--u));text-align:center;font-weight:900;font-size:calc(24*var(--u));line-height:1.2;pointer-events:none}
+.row{display:flex;gap:calc(12*var(--u))}
+.row button{flex:1;height:calc(56*var(--u));font-size:calc(18*var(--u));padding:0 calc(8*var(--u))}
+.gold{background:#fff;color:var(--ink)}
+.box{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;justify-content:center;gap:calc(12*var(--u));padding:calc(24*var(--u));padding-top:max(calc(24*var(--u)),var(--top))}
+.box h2{font-size:calc(40*var(--u))}
+.box ul{margin:0;padding-left:calc(20*var(--u));font-size:calc(17*var(--u));line-height:1.5}
+.box .big{height:calc(54*var(--u));font-size:calc(19*var(--u));flex:none}
+.box .sub{font-size:calc(16*var(--u))}
+.pick{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(8*var(--u))}
+.pick button{border:calc(3*var(--u)) solid transparent;border-radius:calc(16*var(--u));background:rgba(255,255,255,.28);padding:calc(6*var(--u)) 0;font-size:calc(12*var(--u));min-width:0}
+.pick button[aria-pressed=true]{border-color:var(--ink);background:rgba(255,255,255,.6)}
+.pick canvas{position:static;width:calc(48*var(--u));height:calc(48*var(--u));margin:0 auto calc(4*var(--u))}
+#pickSet{grid-template-columns:repeat(4,1fr)}
+#shareBox{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;justify-content:center;gap:calc(14*var(--u));padding:calc(24*var(--u))}
+#shareBox img{width:100%;display:block;border-radius:calc(20*var(--u));border:calc(3*var(--u)) solid var(--ink);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#shareBox p{text-align:center;font-size:calc(16*var(--u))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="stage">
+<canvas id="cv" aria-label="Killer Score game area"></canvas>
+<h1 id="title">Killer<br>Score</h1>
+<div id="menu" class="panel" style="align-items:center">
+<p class="sub">Your score is trying to kill you.</p>
+<button id="play" class="big" type="button">Play</button>
+<div class="row" style="width:100%"><button id="looks" class="big line" type="button">Looks</button><button id="more" class="big line" type="button">More</button></div>
+</div>
+<div id="hud" hidden>
+<p id="best"></p>
+<button id="snd" type="button" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="wave" d="M17 8.500q3 3.500 0 7"/><path id="mute" d="M17 9.500l5 5m0-5l-5 5"/></svg></button>
+<button id="pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg></button>
+</div>
+<p id="say" role="status"></p>
+<div id="paused" class="panel" hidden>
+<h2>Paused</h2>
+<button id="resume" class="big" type="button">Keep going</button>
+</div>
+<div id="dead" class="panel" hidden>
+<h2 id="got"></h2>
+<p id="bestLine" class="sub"></p>
+<button id="again" class="big" type="button">Play again</button>
+<button id="revive" class="big gold" type="button" hidden>Second chance</button>
+<div class="row"><button id="share" class="big line" type="button">Share</button><button id="dare" class="big line" type="button">Challenge</button><button id="home" class="big line" type="button">Home</button></div>
+</div>
+<div id="looksBox" class="box" hidden>
+<h2>Looks</h2>
+<p class="sub">Ball</p><div id="pickBall" class="pick"></div>
+<p class="sub">Colours</p><div id="pickSet" class="pick"></div>
+<button id="looksBack" class="big" type="button">Done</button>
+</div>
+<div id="packBox" class="box" hidden>
+<h2>Killer Pack</h2>
+<ul><li>A second chance every run, with no ad to watch</li><li>4 extra balls: Ninja, Cat, Robot, Cyclops</li><li>3 extra colour sets: Sorbet, Retro, Ocean</li></ul>
+<p class="sub">Pay once and keep it. Google Play brings it back if you reinstall.</p>
+<p id="packSay" class="sub" role="status"></p>
+<button id="buy" class="big" type="button">Get the pack</button>
+<button id="restore" class="big line" type="button">Restore purchase</button>
+<button id="packBack" class="big line" type="button">Back</button>
+</div>
+<div id="moreBox" class="box" hidden>
+<h2>More</h2>
+<button id="mPack" class="big" type="button">Killer Pack</button>
+<button id="mRate" class="big line" type="button">Rate the game</button>
+<button id="mShare" class="big line" type="button">Share the game</button>
+<button id="mStats" class="big line" type="button" aria-pressed="true"></button>
+<button id="mChoices" class="big line" type="button">Privacy choices</button>
+<button id="mPolicy" class="big line" type="button">Privacy policy</button>
+<button id="moreBack" class="big" type="button">Back</button>
+</div>
+<div id="shareBox" hidden>
+<img id="pic" alt="">
+<p>Press and hold, or right-click, to save the picture.</p>
+<button id="copy" class="big" type="button">Copy message</button>
+<button id="back" class="big line" type="button">Back</button>
+</div>
+</main>
+<script src="native.js"></script>
+<script>
+{
+// ---------- Tuning: change these to make the game easier or harder ----------
+const T = {
+  gravity: 1000, hop: 370, aim: 2.2, maxSide: 175,
+  warn: s => Math.max(0.85, 1.8 - s * 0.015),   // seconds of dotted warning before a digit turns solid
+  grace: s => Math.max(3.5, 7 - s * 0.05),      // seconds before the number starts getting fatter
+  fatten: (s, late) => 4 + s * 0.05 + late * 0.8,  // px per second, speeding up; there is no limit, so waiting always loses
+  forgive: 2                                    // px of overlap allowed before a touch kills
+};
+const SITE = 'https://avrapps.github.io/killer-score/';   // the public web version; challenge links open here or in the app
+const STORE = 'https://play.google.com/store/apps/details?id=com.games.awesome.killerscore';
+const INK = '#15120f';
+const SETS = {   // colour sets; all but the first come with the Killer Pack
+  Classic: ['#ffd21f', '#3ddc97', '#63bdff', '#ff8a3d', '#ff8fc7', '#b9a2ff', '#ff7a70', '#8fe04a'],
+  Sorbet: ['#ffb3a7', '#ffd6a0', '#c9e8a2', '#a5e3d8', '#b8ccff', '#e3bdf5', '#ffbfd6', '#f3e38d'],
+  Retro: ['#e8b04a', '#d9774f', '#7fb08a', '#d9c39a', '#6fa8b0', '#c98aa0', '#b5b06a', '#e59a6b'],
+  Ocean: ['#5fd0d6', '#7fb6ff', '#4fd6a8', '#a6dcff', '#6fc3e8', '#8fe3c4', '#9db4ff', '#58c8b8']
+};
+const BALLS = ['Classic', 'Ninja', 'Cat', 'Robot', 'Cyclops'];
+const N = window.KSN || { on: false, pack: false, adReady: () => false, log() {}, review() {}, store() {} };
+let COLORS = SETS.Classic, skin = 'Classic';
+const W = 390, DH = 400;
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let H = 844, scale = 1, lid = 90;   // lid: dots stay below this line, clear of the buttons
+
+// ---------- Numerals: each is a set of centre lines, drawn and collided with a thick stroke ----------
+const arc = (cx, cy, rx, ry, a, b, n = 30) => Array.from({ length: n + 1 }, (_, i) => {
+  const t = (a + (b - a) * i / n) * Math.PI / 180;
+  return [cx + rx * Math.cos(t), cy + ry * Math.sin(t)];
+});
+function digit(d, x, y, w, h) {
+  const r = w / 2, cx = x + r, R = x + w, B = y + h, m = y + h * 0.45, k = Math.min(r, h * 0.225);
+  switch (d) {
+    case 0: return [[...arc(cx, y + r, r, r, 180, 360), ...arc(cx, B - r, r, r, 0, 180), [x, y + r]]];
+    case 1: return [[[x + w * 0.2, y + h * 0.15], [x + w * 0.58, y], [x + w * 0.58, B]]];
+    case 2: {
+      const bend = Array.from({ length: 20 }, (_, i) => { const t = (i + 1) / 20, u = 1 - t, e = u * u * u + 3 * u * u * t; return [x + w * e, u * u * u * (y + r) + 3 * u * u * t * (y + h * 0.45) + 3 * u * t * t * (y + h * 0.6) + t * t * t * B]; });
+      return [[...arc(cx, y + r, r, r, 180, 360), ...bend, [R, B]]];
+    }
+    case 3: return [[...arc(cx, y + k, r, k, 180, 360), ...arc(cx, m - k, r, k, 0, 90), ...arc(cx, m + k, r, k, 270, 360), ...arc(cx, B - k, r, k, 0, 180)]];
+    case 4: {   // its small triangle is too tight to survive in, so it is filled in solid
+      const p = w * 0.73, q = h * 0.7, n = (p + q - Math.hypot(p, q)) / 2;
+      return [[[x + p, B], [x + p, y], [x, y + q], [R, y + q]], [[x + p * 0.3, y + q - n * 0.55], [x + p - n, y + q - n], [x + p - n * 0.5, y + q * 0.4]]];
+    }
+    case 5: return [[[R, y], [x, y], [x, m], ...arc(cx, m + k, r, k, 270, 360), ...arc(cx, B - k, r, k, 0, 180)]];
+    case 6: return [[...arc(cx, y + k, r, k, 360, 180), ...arc(cx, B - k, r, k, 180, 0), ...arc(cx, m + k, r, k, 360, 180)]];
+    case 7: return [[[x, y], [R, y], [x + w * 0.32, B]]];
+    case 8: return [[...arc(cx, y + k, r, k, 180, 360), ...arc(cx, m - k, r, k, 0, 180), [x, y + k]],
+                    [...arc(cx, m + k, r, k, 180, 360), ...arc(cx, B - k, r, k, 0, 180), [x, m + k]]];
+    default: return [[...arc(cx, B - k, r, k, 180, 0), ...arc(cx, y + k, r, k, 0, -180), ...arc(cx, m - k, r, k, 180, 0)]];
+  }
+}
+function numeral(n) {
+  const s = String(n), c = s.length, y = (H - DH) / 2;
+  const L = c === 1 ? { x: 95, w: 200, step: 0, sw: 56, r: 17 } : c === 2 ? { x: 60, w: 110, step: 160, sw: 36, r: 12 } : { x: 45, w: 300 / (c + (c - 1) * 0.58), step: 0, sw: 26, r: 9 };
+  if (c > 2) L.step = L.w * 1.58;
+  return { s, sw: L.sw, r: L.r, parts: [...s].map((ch, i) => digit(+ch, L.x + i * L.step, y, L.w, DH)) };
+}
+function gap(parts, px, py) {   // distance from a point to the nearest centre line
+  let best = 1e9;
+  for (const lines of parts) for (const p of lines) for (let i = 1; i < p.length; i++) {
+    const ax = p[i - 1][0], ay = p[i - 1][1], dx = p[i][0] - ax, dy = p[i][1] - ay, q = dx * dx + dy * dy;
+    const t = q ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / q)) : 0;
+    const d = Math.hypot(px - ax - t * dx, py - ay - t * dy);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+// ---------- State ----------
+let mode = 'menu', score, num, next, solid, ball, dot, fat, wait, warnT, trail, bits, shake, view, deadT, told, hue, killer, lastSeen = 0;
+let seed = 1, chal = null, revived = false, clean = 0, best0 = 0, secs = 0, readyT = 0, party = [], busy = false, bestHelped = false;
+let best = 0, sound = true, sayT = 0;
+try { best = +localStorage.getItem('ks-best') || 0; sound = localStorage.getItem('ks-sound') !== 'off'; bestHelped = localStorage.getItem('ks-best-helped') === '1'; } catch (e) {}
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+function reset() {
+  score = 0; num = numeral(0); solid = num.parts; next = null; fat = 0; wait = 0; warnT = 0;
+  ball = { x: 195, y: H / 2 + 40, vx: 0, vy: 0, r: num.r }; dot = { x: 195, y: H / 2 - 70, t: 0 };
+  trail = []; bits = []; shake = 0; deadT = 0; told = {}; killer = 0; hue = rgb(COLORS[0]);
+  revived = false; clean = 0; secs = 0; readyT = 0; party = []; best0 = best;
+  seed = chal ? chal.seed : 1 + Math.floor(Math.random() * 2e9);
+}
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// Repeatable random numbers, so everyone who plays a challenge gets the same dots.
+const dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const css = c => `rgb(${c.map(Math.round)})`;
+
+// The dot always lands somewhere the ball can really get to, even from inside an 8.
+function placeDot() {
+  const G = 8, cols = Math.floor(W / G), rows = Math.floor(H / G), need = num.sw / 2 + ball.r + 2;
+  const free = new Float32Array(cols * rows);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const x = i * G + 4, y = j * G + 4, d = gap(num.parts, x, y);
+    if (d > need && x > ball.r && x < W - ball.r && y > ball.r && y < H - ball.r) free[j * cols + i] = d;
+  }
+  let from = -1, fd = 1e9;
+  for (let q = 0; q < free.length; q++) if (free[q]) {
+    const d = Math.hypot((q % cols) * G + 4 - ball.x, Math.floor(q / cols) * G + 4 - ball.y);
+    if (d < fd) { fd = d; from = q; }
+  }
+  const seen = new Uint8Array(free.length), queue = [from], spots = [];
+  seen[from] = 1;
+  for (let h = 0; h < queue.length; h++) {
+    const q = queue[h], i = q % cols, j = Math.floor(q / cols), x = i * G + 4, y = j * G + 4;
+    if (y > lid && y < H - 100 && x > 24 && x < W - 24) spots.push({ x, y, d: free[q], far: Math.hypot(x - ball.x, y - ball.y) });
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const u = i + a, v = j + b, z = v * cols + u;
+      if (u >= 0 && v >= 0 && u < cols && v < rows && free[z] && !seen[z]) { seen[z] = 1; queue.push(z); }
+    }
+  }
+  const good = spots.filter(s => s.far > 90), pool = good.length > 5 ? good : spots.length ? spots : [{ x: ball.x, y: ball.y - 30, d: 0 }];
+  // As the score climbs, dots land closer to danger. The order of spots tried depends only on the seed and the
+  // score, so a challenge gives both players the same dots unless one of them can't reach a spot.
+  const roll = dice(seed + score * 7919), ok = new Map(pool.map(s => [Math.floor(s.y / G) * cols + Math.floor(s.x / G), s]));
+  let pick = null, want = Math.min(4, 1 + score / 4);
+  for (let i = 0; i < 600 && want > 0; i++) {
+    const s = ok.get(Math.floor(roll() * rows) * cols + Math.floor(roll() * cols));
+    if (s) { want--; if (!pick || s.d < pick.d) pick = s; }
+  }
+  pick = pick || pool[Math.floor(roll() * pool.length)];
+  dot = { x: pick.x, y: pick.y, t: 0 };
+}
+
+function eat() {
+  beep(520 + (score % 10) * 45, 0.09, 'triangle', 0.16); beep(780 + (score % 10) * 60, 0.12, 'triangle', 0.12, 0.06);
+  burst(dot.x, dot.y, 8, 120);
+  dot = null; fat = 0; wait = 0;
+  const now = num.s, to = numeral(score + 1);
+  const same = now.length === to.s.length;
+  to.fresh = to.parts.filter((_, i) => !same || now[i] !== to.s[i]);
+  solid = same ? num.parts.filter((_, i) => now[i] === to.s[i]) : [];   // the changing digit melts, the rest stays deadly
+  next = to; warnT = T.warn(score + 1);
+  if (score + 1 < 4 || (score + 1) % 10 === 8 || !same) say(to.s.slice(same ? -1 : 0) + ' is coming. Move!', warnT);
+}
+function land() {
+  num = next; next = null; solid = num.parts; score += 1; wait = 0;
+  beep(110, 0.13, 'square', 0.09);
+  if (!calm.matches) shake = 5;
+  if (hits()) return die();
+  placeDot();
+  if (chal && !told.beat && score > chal.target) { told.beat = 1; say('You beat ' + chal.target + '!', 1.6); }
+  if (score > best) {
+    if (best > 0 && !told.best) { told.best = 1; say('New best', 1.6); }
+    best = score; bestHelped = revived; save('ks-best', best); save('ks-best-helped', revived ? '1' : '0'); showBest();
+  }
+}
+const hits = () => gap(solid, ball.x, ball.y) < (num.sw + fat) / 2 + ball.r - T.forgive;
+function hop(x) {
+  ball.vy = -T.hop; ball.vx = Math.max(-T.maxSide, Math.min(T.maxSide, (x - ball.x) * T.aim));
+  beep(300, 0.05, 'sine', 0.1);
+}
+function burst(x, y, n, v) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = v * (0.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 3 + Math.random() * 7, t: 0.5 + Math.random() * 0.4 }); }
+}
+function die() {
+  mode = 'dying'; deadT = 0; killer = num.s; say('', 0);
+  if (!revived) clean = score;   // challenges send the score reached without a second chance
+  burst(ball.x, ball.y, 22, 260); if (!calm.matches) shake = 16;
+  beep(220, 0.3, 'sawtooth', 0.14, 0, 60);
+  try { navigator.vibrate?.(60); } catch (e) {}
+}
+
+function step(dt) {
+  for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.t -= dt; }
+  bits = bits.filter(b => b.t > 0);
+  shake = Math.max(0, shake - 40 * dt);
+  if (mode === 'menu') { for (const c of party) { c.y += c.v * dt; c.a += dt * c.s; } ball.y = H / 2 + 20 + Math.sin(performance.now() / 420) * (calm.matches ? 0 : 26); return; }
+  if (mode === 'dying') { deadT += dt; if (deadT > 0.55) showDead(); return; }
+  for (const c of party) { c.y += c.v * dt; c.x += Math.sin(c.y / 40 + c.a) * 40 * dt; c.a += dt * c.s; }
+  if (party.length) party = party.filter(c => c.y < H + 20);
+  if (mode === 'ready') {
+    readyT -= dt; $('say').textContent = Math.max(1, Math.ceil(readyT / 0.7));
+    if (readyT <= 0) { mode = 'play'; say('', 0); ball.vy = -T.hop * 0.8; }
+    return;
+  }
+  if (mode !== 'play') return;
+  secs += dt;
+  if (sayT > 0 && (sayT -= dt) <= 0) $('say').textContent = '';
+  ball.r += (((next || num).r) - ball.r) * Math.min(1, dt * 10);
+  ball.vy = Math.min(620, ball.vy + T.gravity * dt); ball.vx *= Math.exp(-0.7 * dt);
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  if (ball.x < ball.r) { ball.x = ball.r; ball.vx = Math.abs(ball.vx) * 0.6; }
+  if (ball.x > W - ball.r) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx) * 0.6; }
+  if (ball.y < ball.r) { ball.y = ball.r; ball.vy = 0; }
+  if (ball.y > H - ball.r) { ball.y = H - ball.r; ball.vy = -Math.abs(ball.vy) * 0.5; }
+  if (next && (warnT -= dt) <= 0) { land(); if (mode !== 'play') return; }
+  if (dot) {
+    dot.t += dt; wait += dt;
+    if (score > 0 && wait > T.grace(score)) {
+      if (!told.fat) { told.fat = 1; say('Too slow. It is getting fatter!', 2); }
+      fat += T.fatten(score, wait - T.grace(score)) * dt;
+    }
+    if (Math.hypot(dot.x - ball.x, dot.y - ball.y) < ball.r + 12) eat();
+  }
+  if (hits()) die();
+}
+
+// ---------- Drawing ----------
+function lines(c, parts, width) {
+  c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.beginPath();
+  for (const ls of parts) for (const p of ls) p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+  c.stroke();
+}
+function disc(c, x, y, r, fill) { c.fillStyle = fill; c.beginPath(); c.arc(x, y, Math.max(0, r), 0, 6.284); c.fill(); }
+function world(c) {
+  if (next) {
+    const f = 1 - Math.max(0, warnT) / T.warn(score + 1);
+    c.save();
+    c.strokeStyle = `rgba(255,255,255,${0.3 + 0.35 * f})`; lines(c, next.fresh, next.sw);
+    c.strokeStyle = INK; c.setLineDash([2, 11]); lines(c, next.fresh, 4); c.setLineDash([]);
+    c.globalAlpha = 0.9; lines(c, next.fresh, 4 + (next.sw - 4) * f * f * f);
+    c.restore();
+  }
+  c.strokeStyle = INK; if (solid.length) lines(c, solid, num.sw + fat);
+  if (dot) {
+    const p = Math.min(1, dot.t * 5), k = calm.matches ? 0 : Math.sin(dot.t * 6) * 2;
+    disc(c, dot.x, dot.y, 9 * p, '#fff'); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(dot.x, dot.y, (16 + k) * p, 0, 6.284); c.stroke();
+  }
+  trail.forEach((t, i) => { c.globalAlpha = 0.15 + 0.6 * i / trail.length; disc(c, t[0], t[1], ball.r * (0.2 + 0.35 * i / trail.length), '#fff'); });
+  c.globalAlpha = 1;
+  const gone = mode === 'dying' || mode === 'dead';
+  if (gone) for (let i = 0; i < 9; i++) { const a = i * 2.4 + 0.5, d = ball.r * (1.3 + (i % 3) * 0.55); disc(c, ball.x + Math.cos(a) * d, ball.y + Math.sin(a) * d, ball.r * (0.75 - (i % 4) * 0.13), '#fff'); }
+  for (const b of bits) disc(c, b.x, b.y, b.r * Math.min(1, b.t * 3), '#fff');
+  const { x, y, r } = ball;
+  face(c, x, y, r, skin, ball.vx, ball.vy, gone);
+}
+function face(c, x, y, r, skin, vx, vy, gone) {   // every ball has the same size and outline, so looks never change the game
+  const ninja = skin === 'Ninja', body = ninja ? INK : '#fff', eye = ninja ? '#fff' : INK;
+  c.lineJoin = 'round';
+  if (skin === 'Cat') for (const s of [-1, 1]) { c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = Math.max(2, r * 0.18); c.beginPath(); c.moveTo(x + s * r * 0.85, y - r * 0.45); c.lineTo(x + s * r * 0.8, y - r * 1.3); c.lineTo(x + s * r * 0.2, y - r * 0.9); c.fill(); c.stroke(); }
+  if (skin === 'Robot') { c.strokeStyle = INK; c.lineWidth = Math.max(2, r * 0.16); c.beginPath(); c.moveTo(x, y - r); c.lineTo(x, y - r * 1.4); c.stroke(); disc(c, x, y - r * 1.45, r * 0.17, INK); }
+  disc(c, x, y, r, body); c.strokeStyle = ninja ? '#fff' : INK; c.lineWidth = Math.max(2.5, r * 0.21); c.beginPath(); c.arc(x, y, r, 0, 6.284); c.stroke();
+  const ex = x + Math.max(-1, Math.min(1, vx / 120)) * r * 0.22, ey = y - r * 0.12 + Math.max(-1, Math.min(1, vy / 400)) * r * 0.16;
+  c.strokeStyle = eye;
+  if (skin === 'Cyclops' && !gone) { disc(c, ex, ey, r * 0.42, INK); disc(c, ex + r * 0.12, ey - r * 0.14, r * 0.12, '#fff'); return; }
+  for (const s of [-1, 1]) {
+    const cx = ex + s * r * 0.3;
+    if (gone) { const q = r * 0.17; c.lineWidth = r * 0.14; c.beginPath(); c.moveTo(cx - q, ey - q); c.lineTo(cx + q, ey + q); c.moveTo(cx + q, ey - q); c.lineTo(cx - q, ey + q); c.stroke(); }
+    else if (skin === 'Robot') { c.fillStyle = INK; c.fillRect(cx - r * 0.18, ey - r * 0.18, r * 0.36, r * 0.36); }
+    else disc(c, cx, ey, r * 0.18, eye);
+  }
+}
+let room = 330;   // space the results panel needs
+function wanted() {   // where the camera should be: full size in play, smaller behind menus
+  if (mode === 'menu') { const k = Math.min(1, (H - 410) / 456); return { k, y: H / 2 - 20 }; }
+  if (mode === 'dead' || mode === 'dying' && deadT > 0.4) { const k = Math.min(0.85, (H - room) / 470); return { k, y: 20 + 235 * k }; }
+  return { k: 1, y: H / 2 };
+}
+function draw(dt) {
+  const g = wanted(), e = calm.matches ? 1 : Math.min(1, dt * 9), goal = rgb(COLORS[score % COLORS.length]);
+  view = view ? { k: view.k + (g.k - view.k) * e, y: view.y + (g.y - view.y) * e } : g;
+  hue = hue.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 7));
+  document.documentElement.style.setProperty('--bg', css(hue));
+  if (mode === 'play') { trail.push([ball.x, ball.y]); if (trail.length > 14) trail.shift(); }
+  const s = scale;
+  ctx.setTransform(s, 0, 0, s, 0, 0); ctx.fillStyle = css(hue); ctx.fillRect(0, 0, W, H);
+  const a = Math.random() * 6.28;
+  ctx.translate(W / 2 + Math.cos(a) * shake, view.y + Math.sin(a) * shake); ctx.scale(view.k, view.k); ctx.translate(-W / 2, -H / 2);
+  world(ctx);
+  if (party.length) {
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    for (const c of party) { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.scale(1, Math.cos(c.a * 2)); ctx.fillStyle = c.c; ctx.fillRect(-c.w / 2, -c.w / 4, c.w, c.w / 2); ctx.restore(); }
+  }
+}
+function confetti() {
+  if (calm.matches) return;
+  const paints = [...COLORS.filter(c => c !== COLORS[score % COLORS.length]), '#fff', '#fff'];
+  party = Array.from({ length: 130 }, () => ({ x: Math.random() * W, y: -20 - Math.random() * H * 0.9, v: 190 + Math.random() * 190, a: Math.random() * 6.28, s: 2 + Math.random() * 5, w: 9 + Math.random() * 9, c: paints[Math.floor(Math.random() * paints.length)] }));
+  [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.16, 'triangle', 0.14, i * 0.09));
+}
+
+// ---------- Screens ----------
+const show = (id, on) => { $(id).hidden = !on; };
+function say(t, secs) { $('say').textContent = t; sayT = secs; }
+function showBest() { $('best').textContent = chal ? 'Beat ' + chal.target : best ? 'Best ' + best : ''; }
+const PANELS = ['title', 'menu', 'dead', 'paused', 'shareBox', 'looksBox', 'packBox', 'moreBox'];
+const only = id => { for (const p of PANELS) show(p, p === id); };
+function begin() {
+  if (busy) return;
+  audio(); reset(); N.log('run_start', { challenge: chal ? 1 : 0 }); mode = 'play'; view = view || null;
+  only('');
+  show('hud', true); lid = Math.max(90, ($('hud').offsetTop + $('hud').offsetHeight) / stage.clientWidth * W + 22);
+  showBest(); say(chal ? 'Beat ' + chal.target + '. Same dots as your friend.' : 'Tap where you want to hop. Eat the dot.', 4); ball.vy = -T.hop * 0.8;
+  document.activeElement?.blur?.();
+}
+function showDead() {
+  mode = 'dead'; lastSeen = performance.now(); show('hud', false); show('dead', true);
+  const fresh = score > best0, close = score >= 5 || score >= 3 && score >= best0 - 2;
+  const offer = !revived && !chal && close && N.on && (N.pack || N.adReady());
+  $('got').textContent = chal ? score > chal.target ? 'You won!' : 'So close.' : killer + ' got you.';
+  if (chal && score <= chal.target && score < chal.target - 3) $('got').textContent = killer + ' got you.';
+  $('bestLine').textContent = chal ? (score === chal.target ? 'You both got ' + score + '.' : 'You got ' + score + '. Your friend got ' + chal.target + '.')
+    : fresh ? 'New best: ' + score + (revived ? ', with a second chance.' : '.')
+    : best ? 'Your best is ' + best + (bestHelped ? ', with a second chance.' : '.') : 'Eat the dot to score.';
+  $('revive').textContent = N.pack ? 'Second chance' : 'Second chance: watch an ad';
+  show('revive', offer); room = offer ? 420 : 346;
+  $('again').textContent = chal ? 'Try again' : 'Play again';
+  $('dare').textContent = chal ? 'Send yours' : 'Challenge';
+  const won = chal ? score > chal.target : fresh && (best0 > 0 || score >= 3);
+  if (won) confetti();
+  runs += 1; save('ks-runs', runs);
+  N.log('run_end', { score, killer: String(killer), seconds: Math.round(secs), second_chance: revived ? 1 : 0, challenge: chal ? 1 : 0, new_best: fresh ? 1 : 0 });
+  if (offer) N.log('second_chance_offer', { score, pack: N.pack ? 1 : 0 });
+  // Ask Google Play for its own review dialog after a good moment, at most every 60 days. Never pick who gets asked by how they feel.
+  else if (won && score >= 5 && runs >= 5 && Date.now() - asked > 60 * 864e5) { asked = Date.now(); save('ks-asked', asked); setTimeout(() => { if (mode === 'dead') { N.log('review_ask'); N.review(); } }, 1800); }
+}
+let runs = 0, asked = 0;
+try { runs = +localStorage.getItem('ks-runs') || 0; asked = +localStorage.getItem('ks-asked') || 0; } catch (e) {}
+async function secondChance() {
+  if (busy || mode !== 'dead' || revived) return;
+  N.log('second_chance_tap', { score, pack: N.pack ? 1 : 0 });
+  if (!N.pack) {
+    busy = true; const earned = await N.showAd(); busy = false;
+    N.log(earned ? 'ad_rewarded' : 'ad_closed_early', { placement: 'second_chance' });
+    if (!earned) { show('revive', false); room = 346; return; }
+  }
+  revived = true; party = []; bits = []; trail = []; fat = 0; wait = 0; warnT = 0; next = null; solid = num.parts; told.fat = 0;
+  ball = { x: 20, y: H / 2, vx: 0, vy: 0, r: num.r }; placeDot();
+  only(''); show('hud', true); showBest(); mode = 'ready'; readyT = 2.1; audio();
+}
+function goHome() {
+  if (busy) return;
+  chal = null; mode = 'menu'; only('menu'); show('title', true); show('hud', false); say('', 0); fit(); menuText();
+}
+function menuText() {
+  $('play').textContent = chal ? 'Accept the challenge' : 'Play';
+  document.querySelector('#menu .sub').textContent = chal ? 'A friend got ' + chal.target + '. Same dots. Beat it.' : 'Your score is trying to kill you.';
+}
+function pause(on) {
+  if (on && mode === 'play') { mode = 'paused'; show('paused', true); show('hud', false); $('say').hidden = true; }
+  else if (!on && mode === 'paused') { mode = 'play'; show('paused', false); show('hud', true); $('say').hidden = false; ball.vy = -T.hop * 0.8; }
+}
+function picture() {
+  const c = document.createElement('canvas'); c.width = c.height = 1080;
+  const x = c.getContext('2d'), k = 1.95; x.fillStyle = COLORS[score % COLORS.length]; x.fillRect(0, 0, 1080, 1080);
+  x.save(); x.translate(540, 455); x.scale(k, k); x.translate(-W / 2, -H / 2); const t = trail; trail = []; world(x); trail = t; x.restore();
+  x.fillStyle = INK; x.textBaseline = 'alphabetic'; x.font = '900 68px Rubik, sans-serif'; x.fillText(killer + ' killed me.', 60, 1010);
+  x.font = '700 36px Rubik, sans-serif'; x.textAlign = 'right'; x.fillText('Killer Score', 1020, 1010);
+  return c;
+}
+const message = () => `${killer} killed me in Killer Score. How far can you get before your own score gets you? ${SITE}`;
+// A challenge link carries the dots' seed, the field height and the score to beat. No server is involved.
+const dareLink = () => `${SITE}?c=${seed.toString(36)}.${H}.${clean}`;
+const dareText = () => `I got ${clean} in Killer Score. Same dots, your turn. Beat me: ${dareLink()}`;
+function readDare(url) {
+  const m = /[?&]c=([0-9a-z]{1,7})\.(\d{3})\.(\d{1,4})(?:&|#|$)/.exec(url || '');
+  if (!m) return null;
+  const h = +m[2], sd = parseInt(m[1], 36);
+  return h >= 700 && h <= 920 && sd <= 2e9 ? { seed: sd, h, target: +m[3] } : null;
+}
+function takeDare(url) {
+  const d = readDare(url);
+  if (!d || busy) return;
+  goHome(); chal = d; menuText(); fit(); N.log('challenge_open', { target: d.target });
+}
+async function dare() {
+  N.log('challenge_send', { score: clean, back: chal ? 1 : 0 });
+  await sendText(dareText(), 'Challenge a friend', $('dare'));
+}
+async function sendText(text, title, btn) {
+  const S = N.on && window.Capacitor.Plugins.Share;
+  if (S) { try { await S.share({ text, dialogTitle: title }); } catch (e) {} return; }
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const was = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; } catch (e) { btn.textContent = 'Copy blocked'; }
+  setTimeout(() => { btn.textContent = was; }, 1600);
+}
+async function share() {
+  N.log('share', { score });
+  const c = picture();
+  // Android app (Capacitor): the WebView has no share sheet, so save the picture to the cache and use the native one.
+  const cap = window.Capacitor, P = cap?.isNativePlatform?.() && cap.Plugins;
+  if (P?.Share && P.Filesystem) {
+    try {
+      const f = await P.Filesystem.writeFile({ path: 'killer-score.png', data: c.toDataURL('image/png').split(',')[1], directory: 'CACHE' });
+      await P.Share.share({ text: message(), files: [f.uri], dialogTitle: 'Share this death' }); return;
+    } catch (e) { if (/cancel/i.test(e?.message || '')) return; }
+  }
+  try {
+    const blob = await new Promise(r => c.toBlob(r, 'image/png')), file = new File([blob], 'killer-score.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: message() }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  $('pic').src = c.toDataURL('image/png'); $('pic').alt = message(); $('copy').textContent = 'Copy message'; show('dead', false); show('shareBox', true); mode = 'share';
+}
+
+// ---------- Sound ----------
+let ac;
+function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {} }
+function beep(f, d, type, vol, at = 0, to) {
+  if (!sound || !ac) return;
+  const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+}
+function showSound() { $('wave').style.display = sound ? '' : 'none'; $('mute').style.display = sound ? 'none' : ''; $('snd').setAttribute('aria-pressed', sound); }
+
+// ---------- Input ----------
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('button,#shareBox,.box')) return;
+  e.preventDefault();
+  if (mode === 'play') hop((e.clientX - stage.getBoundingClientRect().left) / stage.clientWidth * W);
+  else if (mode === 'menu' && !$('menu').hidden) begin();
+  else if (mode === 'paused') pause(false);
+  else if (mode === 'dead' && performance.now() - lastSeen > 350) begin();
+});
+addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  const side = { ArrowLeft: -60, a: -60, ArrowRight: 60, d: 60, ArrowUp: 0, w: 0, ' ': 0 }[e.key];
+  if (e.key === 'p' || e.key === 'Escape') { pause(mode === 'play'); return; }
+  if (side === undefined || (e.key === ' ' && document.activeElement?.tagName === 'BUTTON')) return;
+  e.preventDefault();
+  if (mode === 'play') hop(ball.x + side);
+  else if (mode === 'menu' && !$('menu').hidden) begin();
+  else if (mode === 'paused') pause(false);
+  else if (mode === 'dead' && performance.now() - lastSeen > 350) begin();
+});
+function drawLooks() {
+  const grid = (box, names, on, paint, choose) => {
+    $(box).replaceChildren(...names.map((name, i) => {
+      const b = document.createElement('button'), c = document.createElement('canvas'), locked = i > 0 && !N.pack;
+      b.type = 'button'; c.width = c.height = 144; paint(c.getContext('2d'), name);
+      b.append(c, locked ? 'Pack' : name); b.setAttribute('aria-label', name + (locked ? ', in the Killer Pack' : '')); b.setAttribute('aria-pressed', name === on);
+      b.onclick = () => { if (locked) return openPack('looksBox'); choose(name); drawLooks(); };
+      return b;
+    }));
+  };
+  grid('pickBall', BALLS, skin, (c, n) => face(c, 72, 82, 42, n, 0, 0, false), n => { skin = n; save('ks-ball', n); });
+  grid('pickSet', Object.keys(SETS), Object.keys(SETS).find(k => SETS[k] === COLORS), (c, n) => SETS[n].slice(0, 4).forEach((p, i) => { c.fillStyle = p; c.fillRect(i % 2 * 72, i > 1 ? 72 : 0, 72, 72); }), n => { COLORS = SETS[n]; save('ks-set', n); });
+}
+function loadLooks() {   // pack looks fall back to Classic if the pack is refunded
+  let b, c; try { b = localStorage.getItem('ks-ball'); c = localStorage.getItem('ks-set'); } catch (e) {}
+  skin = N.pack && BALLS.includes(b) ? b : 'Classic'; COLORS = N.pack && Object.hasOwn(SETS, c || '') ? SETS[c] : SETS.Classic;
+}
+let packFrom = 'moreBox';
+function openPack(from) { packFrom = from; $('packSay').textContent = ''; packText(); only('packBox'); N.log('pack_view', { from }); }
+function packText() {
+  $('buy').textContent = N.pack ? 'You own this' : N.price ? 'Get it for ' + N.price : 'Get the pack'; $('buy').disabled = N.pack;
+  show('restore', !N.pack);
+  $('mStats').textContent = 'Usage stats: ' + (N.stats ? 'on' : 'off'); $('mStats').setAttribute('aria-pressed', !!N.stats);
+  for (const id of ['mPack', 'mStats', 'looks']) show(id, N.on);
+  show('mChoices', N.on && N.privacyForm); $('mRate').textContent = N.on ? 'Rate the game' : 'Get the Android app';
+}
+function openMore() { packText(); only('moreBox'); }
+$('looks').onclick = () => { drawLooks(); only('looksBox'); };
+const closeBox = () => { only('menu'); show('title', true); };
+$('looksBack').onclick = $('moreBack').onclick = closeBox;
+$('more').onclick = openMore;
+$('mPack').onclick = () => openPack('moreBox');
+$('packBack').onclick = () => { drawLooks(); only(packFrom); };
+$('buy').onclick = async () => {
+  if (busy) return; busy = true; $('packSay').textContent = 'Opening Google Play...'; N.log('pack_buy_tap');
+  const got = await N.buy(); busy = false; N.log('pack_buy_result', { result: got });
+  $('packSay').textContent = { bought: 'Thank you. Everything is unlocked.', pending: 'Payment is pending. The pack unlocks when it clears.', cancelled: '', unavailable: 'Google Play is not available right now. Try again later.', error: 'That did not go through. Please try again.' }[got];
+  packText(); if (got === 'bought') confetti();
+};
+$('restore').onclick = async () => {
+  if (busy) return; busy = true; $('packSay').textContent = 'Checking Google Play...';
+  try { $('packSay').textContent = await N.restore() ? 'Your pack is back.' : 'No Killer Pack found on this Google account.'; } catch (e) { $('packSay').textContent = 'Could not reach Google Play. Try again later.'; }
+  busy = false; packText();
+};
+$('mRate').onclick = () => N.on ? N.store() : open(STORE, '_blank', 'noopener');
+$('mShare').onclick = () => { N.log('share_game'); sendText('Your score is trying to kill you. Try Killer Score: ' + SITE, 'Share Killer Score', $('mShare')); };
+$('mStats').onclick = () => { N.setStats(!N.stats); packText(); };
+$('mChoices').onclick = () => N.privacy();
+$('mPolicy').onclick = () => open(SITE + 'privacy/', '_blank', 'noopener');
+$('revive').onclick = secondChance;
+$('dare').onclick = dare;
+$('home').onclick = goHome;
+N.onchange = () => { loadLooks(); packText(); };
+N.onlink = takeDare;
+N.onback = () => {   // Android back button; false leaves the app
+  if (busy) return true;
+  if (mode === 'play') { pause(true); return true; }
+  if (mode === 'share') { $('back').onclick(); return true; }
+  if (!$('packBox').hidden) { $('packBack').onclick(); return true; }
+  if (!$('looksBox').hidden || !$('moreBox').hidden) { closeBox(); return true; }
+  if (mode === 'menu' && !chal) return false;
+  goHome(); return true;
+};
+$('play').onclick = $('again').onclick = begin;
+$('pause').onclick = () => pause(true);
+$('resume').onclick = () => pause(false);
+$('share').onclick = share;
+$('back').onclick = () => { show('shareBox', false); show('dead', true); mode = 'dead'; };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(message()); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Copy is blocked here'; } };
+$('snd').onclick = () => { sound = !sound; save('ks-sound', sound ? 'on' : 'off'); showSound(); $('snd').blur(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+document.addEventListener('contextmenu', e => { if (!e.target.closest('#pic')) e.preventDefault(); });
+
+// ---------- Size and loop ----------
+function fit() {
+  const vw = innerWidth, vh = innerHeight, live = mode !== 'menu';
+  if (!live) { H = chal ? chal.h : Math.round(Math.max(700, Math.min(920, W * vh / vw))); reset(); view = null; }   // the field never changes shape mid-run
+  const s = Math.min(vw / W, vh / H), px = Math.min(3, devicePixelRatio || 1);
+  const snap = (a, b) => (b - a < 2 ? b : a) + 'px';   // fill the last pixel so no edge line shows in full screen
+  stage.style.width = snap(W * s, vw); stage.style.height = snap(H * s, vh);
+  cv.width = Math.round(W * s * px); cv.height = Math.round(H * s * px); scale = cv.width / W;
+}
+addEventListener('resize', fit);
+let last = 0, acc = 0;
+function frame(t) {
+  const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; acc += dt;
+  while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; }
+  draw(dt); requestAnimationFrame(frame);
+}
+/*TEST*/
+loadLooks(); showSound(); packText(); takeDare(location.href); fit(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
