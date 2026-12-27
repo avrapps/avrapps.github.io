@@ -30,6 +30,9 @@ button:focus-visible{outline:calc(4*var(--u)) solid #fff;outline-offset:calc(2*v
 .panel{position:absolute;left:calc(24*var(--u));right:calc(24*var(--u));bottom:calc(36*var(--u));display:flex;flex-direction:column;gap:calc(12*var(--u))}
 h1,h2,p{margin:0}
 h1{position:absolute;left:0;right:0;top:max(calc(52*var(--u)),calc(var(--top) + 16*var(--u)));text-align:center;font-weight:900;font-size:calc(58*var(--u));line-height:.95;letter-spacing:-.035em;pointer-events:none}
+#update{position:absolute;left:calc(16*var(--u));right:calc(16*var(--u));top:max(calc(10*var(--u)),calc(var(--top) + 6*var(--u)));height:calc(44*var(--u));padding:0 calc(6*var(--u)) 0 calc(18*var(--u));border:0;border-radius:calc(22*var(--u));background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:space-between;font-size:calc(16*var(--u))}
+#update b{background:#fff;color:var(--ink);border-radius:calc(16*var(--u));padding:calc(8*var(--u)) calc(14*var(--u))}
+#update:not([hidden])~#title{top:max(calc(64*var(--u)),calc(var(--top) + 60*var(--u)))}
 h2{font-weight:900;font-size:calc(46*var(--u));line-height:1;letter-spacing:-.03em}
 .sub{font-size:calc(18*var(--u))}
 #hud{position:absolute;left:calc(20*var(--u));right:calc(20*var(--u));top:max(calc(20*var(--u)),calc(var(--top) + 6*var(--u)));display:flex;align-items:center;gap:calc(8*var(--u));pointer-events:none}
@@ -59,10 +62,12 @@ h2{font-weight:900;font-size:calc(46*var(--u));line-height:1;letter-spacing:-.03
 <body>
 <main id="stage">
 <canvas id="cv" aria-label="Killer Score game area"></canvas>
+<button id="update" type="button" hidden><span></span><b></b></button>
 <h1 id="title">Killer<br>Score</h1>
 <div id="menu" class="panel" style="align-items:center">
 <p class="sub">Your score is trying to kill you.</p>
 <button id="play" class="big" type="button">Play</button>
+<div class="row" style="width:100%"><button id="board" class="big line" type="button" hidden>Leaderboard</button></div>
 <div class="row" style="width:100%"><button id="looks" class="big line" type="button">Looks</button><button id="more" class="big line" type="button">More</button></div>
 </div>
 <div id="hud" hidden>
@@ -78,8 +83,11 @@ h2{font-weight:900;font-size:calc(46*var(--u));line-height:1;letter-spacing:-.03
 <div id="dead" class="panel" hidden>
 <h2 id="got"></h2>
 <p id="bestLine" class="sub"></p>
+<button id="rematch" class="big" type="button" hidden>Challenge back</button>
 <button id="again" class="big" type="button">Play again</button>
 <button id="revive" class="big gold" type="button" hidden>Second chance</button>
+<button id="keep" class="big gold" type="button" hidden>Keep the Killer Pack</button>
+<div class="row"><button id="deadBoard" class="big line" type="button" hidden>Leaderboard</button></div>
 <div class="row"><button id="share" class="big line" type="button">Share</button><button id="dare" class="big line" type="button">Challenge</button><button id="home" class="big line" type="button">Home</button></div>
 </div>
 <div id="looksBox" class="box" hidden>
@@ -93,6 +101,8 @@ h2{font-weight:900;font-size:calc(46*var(--u));line-height:1;letter-spacing:-.03
 <ul><li>A second chance every run, with no ad to watch</li><li>4 extra balls: Ninja, Cat, Robot, Cyclops</li><li>3 extra colour sets: Sorbet, Retro, Ocean</li></ul>
 <p class="sub">Pay once and keep it. Google Play brings it back if you reinstall.</p>
 <p id="packSay" class="sub" role="status"></p>
+<p id="tryNote" class="sub"></p>
+<button id="try" class="big gold" type="button">Try it free for one game</button>
 <button id="buy" class="big" type="button">Get the pack</button>
 <button id="restore" class="big line" type="button">Restore purchase</button>
 <button id="packBack" class="big line" type="button">Back</button>
@@ -137,6 +147,7 @@ const SETS = {   // colour sets; all but the first come with the Killer Pack
 const BALLS = ['Classic', 'Ninja', 'Cat', 'Robot', 'Cyclops'];
 const N = window.KSN || { on: false, pack: false, adReady: () => false, log() {}, review() {}, store() {} };
 let COLORS = SETS.Classic, skin = 'Classic';
+let trial = null, tried = false, taste = { ball: 'Ninja', set: 'Ocean' };   // trial: the one free game with the pack; taste: the looks it uses
 const W = 390, DH = 400;
 const $ = id => document.getElementById(id);
 const stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
@@ -189,9 +200,10 @@ function gap(parts, px, py) {   // distance from a point to the nearest centre l
 
 // ---------- State ----------
 let mode = 'menu', score, num, next, solid, ball, dot, fat, wait, warnT, trail, bits, shake, view, deadT, told, hue, killer, lastSeen = 0;
-let seed = 1, chal = null, revived = false, clean = 0, best0 = 0, secs = 0, readyT = 0, party = [], busy = false, bestHelped = false;
+let seed = 1, chal = null, chalTop = 0,   // chalTop: best score so far in the challenge being played
+   revived = false, clean = 0, best0 = 0, secs = 0, readyT = 0, party = [], busy = false, bestHelped = false;
 let best = 0, sound = true, sayT = 0;
-try { best = +localStorage.getItem('ks-best') || 0; sound = localStorage.getItem('ks-sound') !== 'off'; bestHelped = localStorage.getItem('ks-best-helped') === '1'; } catch (e) {}
+try { best = +localStorage.getItem('ks-best') || 0; sound = localStorage.getItem('ks-sound') !== 'off'; bestHelped = localStorage.getItem('ks-best-helped') === '1'; tried = localStorage.getItem('ks-tried') === '1'; } catch (e) {}
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
 function reset() {
@@ -275,7 +287,7 @@ function burst(x, y, n, v) {
 }
 function die() {
   mode = 'dying'; deadT = 0; killer = num.s; say('', 0);
-  if (!revived) clean = score;   // challenges send the score reached without a second chance
+  if (!revived) { clean = score; N.score?.(score); }   // challenges and the leaderboard get the score reached without a second chance
   burst(ball.x, ball.y, 22, 260); if (!calm.matches) shake = 16;
   beep(220, 0.3, 'sawtooth', 0.14, 0, 60);
   try { navigator.vibrate?.(60); } catch (e) {}
@@ -362,8 +374,9 @@ function face(c, x, y, r, skin, vx, vy, gone) {   // every ball has the same siz
   }
 }
 let room = 330;   // space the results panel needs
+const baseRoom = () => 346 + (N.board ? 68 : 0);
 function wanted() {   // where the camera should be: full size in play, smaller behind menus
-  if (mode === 'menu') { const k = Math.min(1, (H - 410) / 456); return { k, y: H / 2 - 20 }; }
+  if (mode === 'menu') { const up = $('update').hidden ? 0 : 1, b = N.board ? 68 : 0, k = Math.min(1, (H - 410 - up * 50 - b) / 456); return { k, y: H / 2 - 20 + up * 18 - b / 2 }; }
   if (mode === 'dead' || mode === 'dying' && deadT > 0.4) { const k = Math.min(0.85, (H - room) / 470); return { k, y: 20 + 235 * k }; }
   return { k: 1, y: H / 2 };
 }
@@ -395,10 +408,22 @@ const show = (id, on) => { $(id).hidden = !on; };
 function say(t, secs) { $('say').textContent = t; sayT = secs; }
 function showBest() { $('best').textContent = chal ? 'Beat ' + chal.target : best ? 'Best ' + best : ''; }
 const PANELS = ['title', 'menu', 'dead', 'paused', 'shareBox', 'looksBox', 'packBox', 'moreBox'];
-const only = id => { for (const p of PANELS) show(p, p === id); };
+const only = id => { for (const p of PANELS) show(p, p === id); showUpdate(); };
+function showUpdate() {   // on the home screen only, so it never interrupts a run
+  const u = N.update; show('update', !!u && !$('menu').hidden); $('update').disabled = u === 'loading';
+  $('update').firstChild.textContent = { ready: 'Update downloaded', loading: 'Downloading the update...' }[u] || 'Update available';
+  $('update').lastChild.textContent = u === 'ready' ? 'Restart' : 'Update'; $('update').lastChild.hidden = u === 'loading';
+}
+const hasPack = () => N.pack || !!trial;
+function tryPack() {
+  if (busy || tried || N.pack || chal) return;
+  tried = true; save('ks-tried', '1'); trial = { ...taste, played: false }; loadLooks(); N.log('pack_try', { ball: trial.ball, set: trial.set }); begin();
+}
+function endTrial() { if (trial) { trial = null; loadLooks(); } }
 function begin() {
   if (busy) return;
-  audio(); reset(); N.log('run_start', { challenge: chal ? 1 : 0 }); mode = 'play'; view = view || null;
+  if (trial?.played) endTrial(); else if (trial) trial.played = true;
+  audio(); reset(); N.log('run_start', { challenge: chal ? 1 : 0, trial: trial ? 1 : 0 }); mode = 'play'; view = view || null;
   only('');
   show('hud', true); lid = Math.max(90, ($('hud').offsetTop + $('hud').offsetHeight) / stage.clientWidth * W + 22);
   showBest(); say(chal ? 'Beat ' + chal.target + '. Same dots as your friend.' : 'Tap where you want to hop. Eat the dot.', 4); ball.vy = -T.hop * 0.8;
@@ -406,34 +431,37 @@ function begin() {
 }
 function showDead() {
   mode = 'dead'; lastSeen = performance.now(); show('hud', false); show('dead', true);
+  if (chal) chalTop = Math.max(chalTop, score);
+  const beat = !!chal && chalTop > chal.target;   // stays true when they try again after winning
   const fresh = score > best0, close = score >= 5 || score >= 3 && score >= best0 - 2;
-  const offer = !revived && !chal && close && N.on && (N.pack || N.adReady());
+  const offer = !revived && !chal && N.on && (trial || close && (N.pack || N.adReady())), keep = trial && !N.pack;
   $('got').textContent = chal ? score > chal.target ? 'You won!' : 'So close.' : killer + ' got you.';
   if (chal && score <= chal.target && score < chal.target - 3) $('got').textContent = killer + ' got you.';
-  $('bestLine').textContent = chal ? (score === chal.target ? 'You both got ' + score + '.' : 'You got ' + score + '. Your friend got ' + chal.target + '.')
+  $('bestLine').textContent = chal ? (score === chal.target ? 'You both got ' + score + '.' : 'You got ' + score + (beat && score < chalTop ? '. Your best here is ' + chalTop + '.' : '. Your friend got ' + chal.target + '.'))
     : fresh ? 'New best: ' + score + (revived ? ', with a second chance.' : '.')
     : best ? 'Your best is ' + best + (bestHelped ? ', with a second chance.' : '.') : 'Eat the dot to score.';
-  $('revive').textContent = N.pack ? 'Second chance' : 'Second chance: watch an ad';
-  show('revive', offer); room = offer ? 420 : 346;
+  $('revive').textContent = hasPack() ? 'Second chance' : 'Second chance: watch an ad';
+  show('revive', offer); show('keep', keep); room = baseRoom() + (offer ? 74 : 0) + (keep ? 74 : 0) + (beat ? 76 : 0);
+  show('rematch', beat); $('rematch').textContent = 'Challenge back with ' + chalTop; $('again').classList.toggle('line', beat);
+  show('dare', !chal);   // after a challenge, only a win is worth sending back
   $('again').textContent = chal ? 'Try again' : 'Play again';
-  $('dare').textContent = chal ? 'Send yours' : 'Challenge';
   const won = chal ? score > chal.target : fresh && (best0 > 0 || score >= 3);
   if (won) confetti();
   runs += 1; save('ks-runs', runs);
   N.log('run_end', { score, killer: String(killer), seconds: Math.round(secs), second_chance: revived ? 1 : 0, challenge: chal ? 1 : 0, new_best: fresh ? 1 : 0 });
-  if (offer) N.log('second_chance_offer', { score, pack: N.pack ? 1 : 0 });
+  if (offer) N.log('second_chance_offer', { score, pack: hasPack() ? 1 : 0 });
   // Ask Google Play for its own review dialog after a good moment, at most every 60 days. Never pick who gets asked by how they feel.
-  else if (won && score >= 5 && runs >= 5 && Date.now() - asked > 60 * 864e5) { asked = Date.now(); save('ks-asked', asked); setTimeout(() => { if (mode === 'dead') { N.log('review_ask'); N.review(); } }, 1800); }
+  else if (!trial && won && score >= 5 && runs >= 5 && Date.now() - asked > 60 * 864e5) { asked = Date.now(); save('ks-asked', asked); setTimeout(() => { if (mode === 'dead') { N.log('review_ask'); N.review(); } }, 1800); }
 }
 let runs = 0, asked = 0;
 try { runs = +localStorage.getItem('ks-runs') || 0; asked = +localStorage.getItem('ks-asked') || 0; } catch (e) {}
 async function secondChance() {
   if (busy || mode !== 'dead' || revived) return;
-  N.log('second_chance_tap', { score, pack: N.pack ? 1 : 0 });
-  if (!N.pack) {
+  N.log('second_chance_tap', { score, pack: hasPack() ? 1 : 0 });
+  if (!hasPack()) {
     busy = true; const earned = await N.showAd(); busy = false;
     N.log(earned ? 'ad_rewarded' : 'ad_closed_early', { placement: 'second_chance' });
-    if (!earned) { show('revive', false); room = 346; return; }
+    if (!earned) { show('revive', false); room = baseRoom(); return; }
   }
   revived = true; party = []; bits = []; trail = []; fat = 0; wait = 0; warnT = 0; next = null; solid = num.parts; told.fat = 0;
   ball = { x: 20, y: H / 2, vx: 0, vy: 0, r: num.r }; placeDot();
@@ -441,7 +469,7 @@ async function secondChance() {
 }
 function goHome() {
   if (busy) return;
-  chal = null; mode = 'menu'; only('menu'); show('title', true); show('hud', false); say('', 0); fit(); menuText();
+  endTrial(); chal = null; chalTop = 0; mode = 'menu'; only('menu'); show('title', true); show('hud', false); say('', 0); fit(); menuText();
 }
 function menuText() {
   $('play').textContent = chal ? 'Accept the challenge' : 'Play';
@@ -461,8 +489,8 @@ function picture() {
 }
 const message = () => `${killer} killed me in Killer Score. How far can you get before your own score gets you? ${SITE}`;
 // A challenge link carries the dots' seed, the field height and the score to beat. No server is involved.
-const dareLink = () => `${SITE}?c=${seed.toString(36)}.${H}.${clean}`;
-const dareText = () => `I got ${clean} in Killer Score. Same dots, your turn. Beat me: ${dareLink()}`;
+const dareLink = () => `${SITE}?c=${seed.toString(36)}.${H}.${chal ? chalTop : clean}`;
+const dareText = () => chal ? `I beat your ${chal.target} with ${chalTop} in Killer Score. Same dots, your turn: ${dareLink()}` : `I got ${clean} in Killer Score. Same dots, your turn. Beat me: ${dareLink()}`;
 function readDare(url) {
   const m = /[?&]c=([0-9a-z]{1,7})\.(\d{3})\.(\d{1,4})(?:&|#|$)/.exec(url || '');
   if (!m) return null;
@@ -475,8 +503,8 @@ function takeDare(url) {
   goHome(); chal = d; menuText(); fit(); N.log('challenge_open', { target: d.target });
 }
 async function dare() {
-  N.log('challenge_send', { score: clean, back: chal ? 1 : 0 });
-  await sendText(dareText(), 'Challenge a friend', $('dare'));
+  N.log('challenge_send', { score: chal ? chalTop : clean, back: chal ? 1 : 0 });
+  await sendText(dareText(), chal ? 'Challenge back' : 'Challenge a friend', $(chal ? 'rematch' : 'dare'));
 }
 async function sendText(text, title, btn) {
   const S = N.on && window.Capacitor.Plugins.Share;
@@ -533,22 +561,24 @@ addEventListener('keydown', e => {
   if (mode === 'play') hop(ball.x + side);
   else if (mode === 'menu' && !$('menu').hidden) begin();
   else if (mode === 'paused') pause(false);
-  else if (mode === 'dead' && performance.now() - lastSeen > 350) begin();
+  else if (mode === 'dead' && !$('dead').hidden && performance.now() - lastSeen > 350) begin();
 });
 function drawLooks() {
-  const grid = (box, names, on, paint, choose) => {
+  const grid = (box, names, on, paint, choose, kind) => {
     $(box).replaceChildren(...names.map((name, i) => {
       const b = document.createElement('button'), c = document.createElement('canvas'), locked = i > 0 && !N.pack;
       b.type = 'button'; c.width = c.height = 144; paint(c.getContext('2d'), name);
       b.append(c, locked ? 'Pack' : name); b.setAttribute('aria-label', name + (locked ? ', in the Killer Pack' : '')); b.setAttribute('aria-pressed', name === on);
-      b.onclick = () => { if (locked) return openPack('looksBox'); choose(name); drawLooks(); };
+      b.onclick = () => { if (locked) { taste = { ...taste, [kind]: name }; return openPack('looksBox'); } choose(name); drawLooks(); };
       return b;
     }));
   };
-  grid('pickBall', BALLS, skin, (c, n) => face(c, 72, 82, 42, n, 0, 0, false), n => { skin = n; save('ks-ball', n); });
-  grid('pickSet', Object.keys(SETS), Object.keys(SETS).find(k => SETS[k] === COLORS), (c, n) => SETS[n].slice(0, 4).forEach((p, i) => { c.fillStyle = p; c.fillRect(i % 2 * 72, i > 1 ? 72 : 0, 72, 72); }), n => { COLORS = SETS[n]; save('ks-set', n); });
+  grid('pickBall', BALLS, skin, (c, n) => face(c, 72, 82, 42, n, 0, 0, false), n => { skin = n; save('ks-ball', n); }, 'ball');
+  grid('pickSet', Object.keys(SETS), Object.keys(SETS).find(k => SETS[k] === COLORS), (c, n) => SETS[n].slice(0, 4).forEach((p, i) => { c.fillStyle = p; c.fillRect(i % 2 * 72, i > 1 ? 72 : 0, 72, 72); }), n => { COLORS = SETS[n]; save('ks-set', n); }, 'set');
 }
 function loadLooks() {   // pack looks fall back to Classic if the pack is refunded
+  if (trial && N.pack) { save('ks-ball', trial.ball); save('ks-set', trial.set); trial = null; }   // bought after trying: keep the looks
+  if (trial) { skin = trial.ball; COLORS = SETS[trial.set]; return; }
   let b, c; try { b = localStorage.getItem('ks-ball'); c = localStorage.getItem('ks-set'); } catch (e) {}
   skin = N.pack && BALLS.includes(b) ? b : 'Classic'; COLORS = N.pack && Object.hasOwn(SETS, c || '') ? SETS[c] : SETS.Classic;
 }
@@ -557,8 +587,12 @@ function openPack(from) { packFrom = from; $('packSay').textContent = ''; packTe
 function packText() {
   $('buy').textContent = N.pack ? 'You own this' : N.price ? 'Get it for ' + N.price : 'Get the pack'; $('buy').disabled = N.pack;
   show('restore', !N.pack);
+  const free = !N.pack && !tried && !chal; show('try', free); show('tryNote', free);
+  $('tryNote').textContent = 'Not sure? Play one game with the ' + taste.ball + ' ball, ' + taste.set + ' colours and a second chance with no ad.';
+  $('keep').textContent = 'Keep the Killer Pack' + (N.price ? ': ' + N.price : ''); if (N.pack) show('keep', false);
   $('mStats').textContent = 'Usage stats: ' + (N.stats ? 'on' : 'off'); $('mStats').setAttribute('aria-pressed', !!N.stats);
   for (const id of ['mPack', 'mStats', 'looks']) show(id, N.on);
+  for (const id of ['board', 'deadBoard']) { show(id, !!N.board); $(id).parentNode.hidden = !N.board; }
   show('mChoices', N.on && N.privacyForm); $('mRate').textContent = N.on ? 'Rate the game' : 'Get the Android app';
 }
 function openMore() { packText(); only('moreBox'); }
@@ -568,6 +602,15 @@ $('looksBack').onclick = $('moreBack').onclick = closeBox;
 $('more').onclick = openMore;
 $('mPack').onclick = () => openPack('moreBox');
 $('packBack').onclick = () => { drawLooks(); only(packFrom); };
+$('try').onclick = tryPack;
+$('keep').onclick = () => openPack('dead');
+for (const id of ['board', 'deadBoard']) $(id).onclick = async () => {
+  if (busy) return; busy = true; N.log('leaderboard_tap', { from: id === 'board' ? 'home' : 'results' });
+  const got = await N.showBoard(); busy = false; N.log('leaderboard_result', { result: got });
+  if (got === 'shown') return;
+  $(id).textContent = got === 'signedout' ? 'Needs Google Play Games' : 'Could not open. Try again'; setTimeout(() => { $(id).textContent = 'Leaderboard'; }, 2500);
+};
+$('update').onclick = () => { N.log('update_tap', { state: N.update }); N.doUpdate(); };
 $('buy').onclick = async () => {
   if (busy) return; busy = true; $('packSay').textContent = 'Opening Google Play...'; N.log('pack_buy_tap');
   const got = await N.buy(); busy = false; N.log('pack_buy_result', { result: got });
@@ -585,9 +628,9 @@ $('mStats').onclick = () => { N.setStats(!N.stats); packText(); };
 $('mChoices').onclick = () => N.privacy();
 $('mPolicy').onclick = () => open(SITE + 'privacy/', '_blank', 'noopener');
 $('revive').onclick = secondChance;
-$('dare').onclick = dare;
+$('dare').onclick = $('rematch').onclick = dare;
 $('home').onclick = goHome;
-N.onchange = () => { loadLooks(); packText(); };
+N.onchange = () => { loadLooks(); packText(); showUpdate(); };
 N.onlink = takeDare;
 N.onback = () => {   // Android back button; false leaves the app
   if (busy) return true;
@@ -625,7 +668,7 @@ function frame(t) {
   draw(dt); requestAnimationFrame(frame);
 }
 /*TEST*/
-loadLooks(); showSound(); packText(); takeDare(location.href); fit(); requestAnimationFrame(frame);
+loadLooks(); showSound(); packText(); showUpdate(); takeDare(location.href); fit(); requestAnimationFrame(frame);
 }
 </script>
 </body>
