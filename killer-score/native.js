@@ -1,4 +1,4 @@
-// Android services for Killer Score: reward ads, the Killer Pack purchase, the leaderboard, analytics, reviews and links.
+// Android services for Killer Score: reward ads, the Killer Pack purchase, the leaderboard, analytics, store page and links.
 // The game talks to window.KSN only. In a browser this file does nothing and KSN.on is false.
 {
 const P = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
@@ -16,7 +16,7 @@ const N = window.KSN = {
   log() {}, showAd: async () => false, buy: async () => 'error', restore: async () => false,
   board: false, score() {}, showBoard: async () => 'error',   // board: the leaderboard can be used on this phone
   update: '', doUpdate() {},   // update: '', 'available', 'loading' or 'ready'
-  review() {}, store() {}, privacy() {}, setStats() {}
+  store() {}, privacy() {}, setStats() {}
 };
 let adState = 'none';
 
@@ -149,7 +149,6 @@ if (P) {
   }
 
   // ---------- Reviews, store page, links, back button ----------
-  N.review = () => P.AppReview?.requestReview().catch(() => {});   // Google decides whether its dialog appears
   N.store = () => P.AppReview?.openAppStore().catch(() => {});
   P.App?.addListener('appUrlOpen', e => N.onlink(e.url));
   P.App?.getLaunchUrl().then(r => r?.url && N.onlink(r.url)).catch(() => {});
